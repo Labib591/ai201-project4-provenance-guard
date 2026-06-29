@@ -43,6 +43,21 @@ def ratelimit_handler(err):
     return jsonify({"error": "rate limit exceeded", "detail": str(err.description)}), 429
 
 
+@app.route("/", methods=["GET"])
+def index():
+    return jsonify({
+        "service": "Provenance Guard",
+        "status": "ok",
+        "endpoints": {
+            "POST /submit": "classify text — body: {text, creator_id}",
+            "GET /log": "recent audit-log entries (?limit=N)",
+            "GET /content/<id>": "fetch a stored content record",
+            "GET /health": "liveness probe",
+        },
+        "note": "/submit is POST-only — use curl or a REST client, not the address bar.",
+    })
+
+
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "ok"})
