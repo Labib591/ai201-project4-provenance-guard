@@ -1,0 +1,55 @@
+# Provenance Guard
+
+A backend service that any creative-sharing platform can plug into to classify
+submitted text as human- or AI-written, score confidence honestly, surface a
+plain-language transparency label, and let creators appeal a verdict.
+
+> **Status: in progress.** Milestone 3 complete (submission endpoint + Signal 1 +
+> SQLite audit log). The full design lives in [planning.md](planning.md). This
+> README is finalized in Milestone 6.
+
+## Quick start
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate        # Windows (Git Bash);  .venv\Scripts\Activate.ps1 in PowerShell
+pip install -r requirements.txt
+cp .env.example .env                 # then add your GROQ_API_KEY
+python app.py                        # serves on http://127.0.0.1:5000
+```
+
+For local testing without a Groq key, set `MOCK_LLM=1` (deterministic stub for Signal 1).
+
+## Endpoints (current)
+
+| Method & path | Body | Purpose |
+|---|---|---|
+| `POST /submit` | `{ "text": "...", "creator_id": "..." }` | Classify text → `content_id`, attribution, confidence, label |
+| `GET /log` | — (`?limit=N`) | Recent structured audit-log entries |
+| `GET /content/<id>` | — | Fetch a stored content record |
+| `GET /health` | — | Liveness probe |
+
+```bash
+curl -s -X POST http://localhost:5000/submit \
+  -H "Content-Type: application/json" \
+  -d '{"text": "The sun dipped below the horizon...", "creator_id": "test-user-1"}' | python -m json.tool
+```
+
+## Detection signals
+
+1. **LLM classification (Groq `llama-3.3-70b-versatile`)** — semantic *(live)*
+2. **Stylometric heuristics** — structural *(Milestone 4)*
+3. **AI-phrase / cliché detector** — lexical, ensemble stretch *(Milestone 4)*
+
+See [planning.md](planning.md) for the full spec, scoring model, label variants,
+appeals workflow, rate-limit reasoning, and architecture diagram.
+
+## TODO (Milestone 6 — README sections required by spec)
+
+- [ ] Detection-signal rationale (why these signals, what each misses)
+- [ ] Confidence-scoring explanation + two example submissions (high vs low confidence)
+- [ ] All three transparency-label variants (verbatim text)
+- [ ] Appeals workflow + sample
+- [ ] Rate-limit values + reasoning + 429 evidence
+- [ ] Audit-log sample (≥ 3 entries)
+- [ ] Known limitations, spec reflection, AI-usage section

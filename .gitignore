@@ -1,0 +1,19 @@
+# Secrets — never commit
+.env
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local SQLite database
+*.db
+provenance_guard.db
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
