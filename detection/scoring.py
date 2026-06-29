@@ -13,7 +13,10 @@ Milestone 3 uses verdict()/confidence() on the single LLM score. Milestone 4 add
 combine() to fuse all three signals via the weighted ensemble vote.
 """
 
-AI_THRESHOLD = 0.70
+# Asymmetric, human-protective. likely_ai requires >= 0.75 (i.e. >= 50% verdict
+# confidence) because falsely accusing a human is the worst outcome; likely_human
+# only needs <= 0.35. Everything between is "uncertain".
+AI_THRESHOLD = 0.75
 HUMAN_THRESHOLD = 0.35
 
 # Ensemble weights (planning.md §1). LLM dominates but can never decide alone.

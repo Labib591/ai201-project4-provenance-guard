@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Provenance Guard</title>
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --ink: #1c1a17;
+    --muted: #6b6457;
+    --line: #e3ddd0;
+    --card: #fffdf8;
+    --accent: #3b3a36;
+    --ai: #b3261e;      --ai-bg: #fdf0ef;     --ai-line:#f0c9c5;
+    --human: #1f7a44;   --human-bg: #eef8f1;  --human-line:#c3e6cf;
+    --unc: #9a6700;     --unc-bg: #fdf6e6;    --unc-line:#ecdcb4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 22px 80px; }
+  header { margin-bottom: 28px; }
+  h1 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    font-size: 38px; letter-spacing: -0.01em; margin: 0 0 6px;
+  }
+  .tagline { color: var(--muted); font-size: 15.5px; margin: 0; }
+  .seal {
+    display:inline-block; font-size: 12px; letter-spacing:.14em; text-transform:uppercase;
+    color: var(--muted); border:1px solid var(--line); border-radius:999px;
+    padding:3px 11px; margin-bottom:14px; background:var(--card);
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 22px; box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 10px 30px -22px rgba(0,0,0,.25);
+  }
+  label.fld { display:block; font-size:13px; font-weight:600; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.06em; margin:0 0 7px; }
+  textarea, input[type=text] {
+    width:100%; border:1px solid var(--line); border-radius:10px; background:#fffefb;
+    color:var(--ink); padding:12px 13px; font-size:15.5px; font-family:inherit; resize:vertical;
+  }
+  textarea { min-height:150px; line-height:1.5; }
+  textarea:focus, input:focus { outline:none; border-color:#bdae8e; box-shadow:0 0 0 3px rgba(154,103,0,.12); }
+  .row { display:flex; gap:14px; align-items:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .row .grow { flex:1 1 240px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 2px; }
+  .chip {
+    border:1px solid var(--line); background:#fffefb; color:var(--accent);
+    border-radius:999px; padding:6px 12px; font-size:13px; cursor:pointer;
+  }
+  .chip:hover { border-color:#bdae8e; background:#fbf7ee; }
+  button.go {
+    background: var(--accent); color:#fff; border:none; border-radius:10px;
+    padding:13px 22px; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap;
+  }
+  button.go:hover { background:#26251f; }
+  button.go:disabled { opacity:.55; cursor:default; }
+  .hint { color:var(--muted); font-size:13px; margin-top:10px; }
+
+  #result { margin-top:24px; display:none; }
+  .banner { border-radius:14px; padding:20px 22px; border:1px solid; }
+  .banner h2 { margin:0 0 8px; font-size:21px;
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+  .banner p { margin:0; font-size:15px; }
+  .v-ai     { background:var(--ai-bg);    border-color:var(--ai-line);    color:var(--ai); }
+  .v-human  { background:var(--human-bg); border-color:var(--human-line); color:var(--human); }
+  .v-uncertain { background:var(--unc-bg);border-color:var(--unc-line);   color:var(--unc); }
+  .banner p { color:var(--ink); }
+
+  .meter { margin:18px 0 6px; }
+  .meter .top { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .track { height:12px; border-radius:999px; background:#ece6d8; overflow:hidden; }
+  .fill { height:100%; border-radius:999px; transition:width .5s ease; }
+
+  .signals { margin-top:22px; }
+  .signals h3 { font-size:13px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); margin:0 0 12px; }
+  .sig { margin-bottom:14px; }
+  .sig .lab { display:flex; justify-content:space-between; font-size:14px; margin-bottom:5px; }
+  .sig .lab b { font-weight:600; }
+  .sig .val { font-variant-numeric:tabular-nums; color:var(--muted); }
+  .strack { height:8px; border-radius:999px; background:#ece6d8; overflow:hidden; }
+  .sfill { height:100%; background:linear-gradient(90deg,#6b8f71,#caa74e,#c06a5e); }
+  .sig .note { font-size:13px; color:var(--muted); margin-top:5px; }
+  .scale { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .meta { margin-top:20px; font-size:12.5px; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; }
+  .meta code { font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .err { background:var(--ai-bg); border:1px solid var(--ai-line); color:var(--ai);
+    padding:14px 16px; border-radius:10px; margin-top:18px; display:none; }
+  .spin { display:inline-block; width:15px; height:15px; border:2px solid rgba(255,255,255,.45);
+    border-top-color:#fff; border-radius:50%; animation:s .7s linear infinite; vertical-align:-2px; margin-right:7px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  footer { color:var(--muted); font-size:12.5px; text-align:center; margin-top:34px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="seal">Content Attribution</div>
+    <h1>Provenance Guard</h1>
+    <p class="tagline">Estimate whether a piece of writing was made by a human or an AI —
+      with honest confidence, not a binary verdict.</p>
+  </header>
+
+  <div class="card">
+    <label class="fld" for="text">Content to analyze</label>
+    <textarea id="text" placeholder="Paste a poem, story excerpt, or blog post…"></textarea>
+
+    <div class="chips" id="samples">
+      <span class="chip" data-k="ai">Clearly AI</span>
+      <span class="chip" data-k="human">Casual human</span>
+      <span class="chip" data-k="formal">Formal human</span>
+      <span class="chip" data-k="edited">Lightly-edited AI</span>
+      <span class="chip" data-k="clear">Clear</span>
+    </div>
+
+    <div class="row">
+      <div class="grow">
+        <label class="fld" for="creator">Creator ID</label>
+        <input type="text" id="creator" value="demo-user" />
+      </div>
+      <button class="go" id="go">Analyze attribution</button>
+    </div>
+    <p class="hint">The analysis is an estimate. A "likely AI" result is never a certainty —
+      creators can appeal.</p>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div id="result">
+    <div class="banner" id="banner">
+      <h2 id="b-title"></h2>
+      <p id="b-body"></p>
+    </div>
+
+    <div class="meter">
+      <div class="top"><span>Confidence in this verdict</span><span id="conf-pct"></span></div>
+      <div class="track"><div class="fill" id="conf-fill"></div></div>
+    </div>
+
+    <div class="signals">
+      <h3>Signal breakdown — how AI-like each detector found the text</h3>
+      <div class="sig" id="sig-llm">
+        <div class="lab"><b>① LLM semantic (Groq)</b><span class="val"></span></div>
+        <div class="strack"><div class="sfill"></div></div>
+        <div class="note"></div>
+      </div>
+      <div class="sig" id="sig-sty">
+        <div class="lab"><b>② Stylometry (structural)</b><span class="val"></span></div>
+        <div class="strack"><div class="sfill"></div></div>
+        <div class="note"></div>
+      </div>
+      <div class="sig" id="sig-phr">
+        <div class="lab"><b>③ AI-phrase detector (lexical)</b><span class="val"></span></div>
+        <div class="strack"><div class="sfill"></div></div>
+        <div class="note"></div>
+      </div>
+      <div class="scale"><span>0% · reads human</span><span>reads AI · 100%</span></div>
+    </div>
+
+    <div class="meta">
+      <div>Combined AI-likelihood: <b id="m-ai"></b> &nbsp;·&nbsp; Verdict: <b id="m-verd"></b>
+        &nbsp;·&nbsp; Weights: <span id="m-weights"></span> <span id="m-short"></span></div>
+      <div style="margin-top:5px">content_id: <code id="m-id"></code></div>
+    </div>
+  </div>
+
+  <footer>Provenance Guard · multi-signal attribution with an appeals path · for demonstration</footer>
+</div>
+
+<script>
+const SAMPLES = {
+  ai: "Artificial intelligence represents a transformative paradigm shift in modern society. It is important to note that while the benefits of AI are numerous, it is equally essential to consider the ethical implications. Furthermore, stakeholders across various sectors must collaborate to ensure responsible deployment.",
+  human: "ok so i finally tried that new ramen place downtown and honestly? underwhelming. the broth was fine but they put WAY too much sodium in it and i was thirsty for like three hours after. my friend got the spicy version and said it was better. probably won't go back unless someone drags me there",
+  formal: "The relationship between monetary policy and asset price inflation has been extensively studied in the literature. Central banks face a fundamental tension between their mandate for price stability and the unintended consequences of prolonged low interest rates on equity and real estate valuations.",
+  edited: "I've been thinking a lot about remote work lately. There are genuine tradeoffs - flexibility and no commute on one side, isolation and blurred work-life boundaries on the other. Studies show productivity varies widely by individual and role type."
+};
+const $ = id => document.getElementById(id);
+
+document.getElementById('samples').addEventListener('click', e => {
+  if (!e.target.dataset.k) return;
+  const k = e.target.dataset.k;
+  $('text').value = k === 'clear' ? '' : (SAMPLES[k] || '');
+  $('text').focus();
+});
+
+function pct(x) { return Math.round(x * 100) + '%'; }
+
+function renderSignal(prefix, score, note) {
+  const el = $(prefix);
+  el.querySelector('.val').textContent = pct(score) + ' AI-like';
+  el.querySelector('.sfill').style.width = Math.round(score * 100) + '%';
+  el.querySelector('.note').textContent = note || '';
+}
+
+async function analyze() {
+  const text = $('text').value.trim();
+  if (!text) { $('text').focus(); return; }
+  const btn = $('go');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Analyzing…';
+  $('err').style.display = 'none';
+  try {
+    const res = await fetch('/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, creator_id: $('creator').value.trim() || 'demo-user' })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $('err').textContent = (data.error || 'Request failed') +
+        (res.status === 429 ? ' — rate limit hit, please slow down.' : '') +
+        (data.detail ? ' (' + data.detail + ')' : '');
+      $('err').style.display = 'block';
+      return;
+    }
+    show(data);
+  } catch (e) {
+    $('err').textContent = 'Network error: ' + e.message;
+    $('err').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Analyze attribution';
+  }
+}
+
+function show(d) {
+  const variant = d.label.variant;
+  const banner = $('banner');
+  banner.className = 'banner ' + (variant === 'likely_ai' ? 'v-ai'
+    : variant === 'likely_human' ? 'v-human' : 'v-uncertain');
+  $('b-title').textContent = d.label.title;
+  $('b-body').textContent = d.label.body;
+
+  const cfill = $('conf-fill');
+  cfill.style.width = Math.round(d.confidence * 100) + '%';
+  cfill.style.background = variant === 'likely_ai' ? 'var(--ai)'
+    : variant === 'likely_human' ? 'var(--human)' : 'var(--unc)';
+  $('conf-pct').textContent = pct(d.confidence);
+
+  const llm = d.signals.llm, sty = d.signals.stylometry, phr = d.signals.phrase;
+  renderSignal('sig-llm', llm.ai_likelihood, llm.reason || '');
+  renderSignal('sig-sty', sty.ai_likelihood,
+    'burstiness ' + sty.metrics.burstiness_ai + ' · punctuation ' + sty.metrics.punctuation_ai +
+    ' · TTR ' + sty.metrics.ttr_ai + ' · ' + sty.metrics.word_count + ' words');
+  renderSignal('sig-phr', phr.ai_likelihood,
+    phr.matched_phrases.length ? 'matched: ' + phr.matched_phrases.join(', ')
+                               : 'no AI cliché phrases detected');
+
+  $('m-ai').textContent = d.ai_likelihood;
+  $('m-verd').textContent = d.attribution;
+  const w = d.scoring.weights;
+  $('m-weights').textContent = 'llm ' + w.llm + ' / stylometry ' + w.stylometry + ' / phrase ' + w.phrase;
+  $('m-short').textContent = d.scoring.short_text ? '· short-text gate active' : '';
+  $('m-id').textContent = d.content_id;
+
+  $('result').style.display = 'block';
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+$('go').addEventListener('click', analyze);
+$('text').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') analyze();
+});
+</script>
+</body>
+</html>

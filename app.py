@@ -14,7 +14,7 @@ import json
 import uuid
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
@@ -23,6 +23,7 @@ from detection import scoring
 from detection.llm_signal import llm_signal
 from detection.phrase_signal import phrase_signal
 from detection.stylometry import stylometry_signal
+from labels import make_label
 
 load_dotenv()
 
@@ -36,9 +37,6 @@ limiter = Limiter(
     storage_uri="memory://",
 )
 
-# Provisional until Milestone 5 wires in the real transparency-label generator.
-PLACEHOLDER_LABEL = "Provisional — full transparency label added in Milestone 5."
-
 
 @app.errorhandler(429)
 def ratelimit_handler(err):
@@ -47,6 +45,11 @@ def ratelimit_handler(err):
 
 @app.route("/", methods=["GET"])
 def index():
+    return render_template("index.html")
+
+
+@app.route("/api", methods=["GET"])
+def api_info():
     return jsonify({
         "service": "Provenance Guard",
         "status": "ok",
@@ -95,7 +98,7 @@ def submit():
     ai_likelihood = result["ai_likelihood"]
     attribution = result["attribution"]
     conf = result["confidence"]
-    label = PLACEHOLDER_LABEL  # finalized in Milestone 5
+    label = make_label(attribution, conf)
 
     signals = {"llm": s_llm, "stylometry": s_sty, "phrase": s_phr}
     signals_json = json.dumps({**signals, "scoring": result})
@@ -112,7 +115,7 @@ def submit():
         "stylometry_score": s_sty["ai_likelihood"],
         "phrase_score": s_phr["ai_likelihood"],
         "status": "classified",
-        "label": label,
+        "label": label["text"],
         "created_at": timestamp,
     }
     storage.save_content(record)

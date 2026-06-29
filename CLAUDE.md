@@ -56,9 +56,10 @@ curl -s http://localhost:5000/log | python -m json.tool
 
 ## Core invariants — do not break these
 
-1. **Human-protective, asymmetric scoring.** `likely_ai` needs `ai_likelihood ≥ 0.70`;
-   `likely_human` is `≤ 0.35`; everything between is `uncertain`. A false positive
-   (calling a human's work AI) is the worst outcome — never lower the AI threshold to 0.5.
+1. **Human-protective, asymmetric scoring.** `likely_ai` needs `ai_likelihood ≥ 0.75`
+   (i.e. ≥ 50% verdict confidence); `likely_human` is `≤ 0.35`; everything between is
+   `uncertain`. A false positive (calling a human's work AI) is the worst outcome —
+   never lower the AI threshold toward 0.5.
 2. **Two distinct numbers.** `ai_likelihood ∈ [0,1]` (direction) drives the verdict;
    `confidence = 2·|ai_likelihood − 0.5|` (certainty) is what users see as a %. Keep them separate.
 3. **Three signals, three preserved sub-scores.** Combine via the weighted vote

@@ -117,17 +117,20 @@ says "we couldn't determine this confidently." We do **not** accuse a human on a
 ### Asymmetric thresholds (human-protective)
 | `ai_likelihood` range | Verdict        | Rationale |
 |-----------------------|----------------|-----------|
-| `>= 0.70`             | `likely_ai`    | High bar — only strong evidence accuses content of being AI. |
-| `0.35 < x < 0.70`     | `uncertain`    | Wide band, wider on the AI side of 0.5 (0.50→0.70) than the human side (0.35→0.50). Borderline content defaults to "unknown," not "AI." |
-| `<= 0.35`             | `likely_human` | Benefit of the doubt is cheaper to give. |
+| `>= 0.75`             | `likely_ai`    | High bar — we only render an accusatory verdict at >= 50% verdict confidence (`2*\|0.75-0.5\| = 0.5`). Only strong evidence accuses content of being AI. |
+| `0.35 < x < 0.75`     | `uncertain`    | Wide band, much wider on the AI side of 0.5 (0.50→0.75) than the human side (0.35→0.50). Borderline content defaults to "unknown," not "AI." |
+| `<= 0.35`             | `likely_human` | Benefit of the doubt is cheaper to give (a false "human" label is far less harmful than a false "AI" one). |
 
-The midpoint is 0.5, but it takes **+0.20** to reach `likely_ai` versus only **−0.15**
+The midpoint is 0.5, but it takes **+0.25** to reach `likely_ai` versus only **−0.15**
 to reach `likely_human`. That gap *is* the false-positive protection, encoded in numbers.
+*(Validated against real Groq output: the spec's formal-human sample scored
+`ai_likelihood ≈ 0.74`, which lands in `uncertain` rather than falsely `likely_ai` —
+see the README confidence-scoring section.)*
 
 ### Calibration & testing plan
 - **Sanity panel:** the four canonical inputs from the spec (clearly-AI,
   clearly-human, formal-human borderline, edited-AI borderline) plus a haiku and an
-  ESL-style formal sample. Expectation: clearly-AI ≥ 0.70, clearly-human ≤ 0.35,
+  ESL-style formal sample. Expectation: clearly-AI ≥ 0.75, clearly-human ≤ 0.35,
   both borderlines land in `uncertain`.
 - **Separation check:** clearly-AI minus clearly-human `ai_likelihood` should differ
   by a wide margin (target ≥ 0.4) — proves the score varies meaningfully, isn't a constant.

@@ -19,15 +19,20 @@ cp .env.example .env                 # then add your GROQ_API_KEY
 python app.py                        # serves on http://127.0.0.1:5000
 ```
 
+Then open **http://127.0.0.1:5000/** in a browser for the interactive UI (paste text,
+or use the one-click sample buttons, and see the label + per-signal breakdown).
+
 For local testing without a Groq key, set `MOCK_LLM=1` (deterministic stub for Signal 1).
 
 ## Endpoints (current)
 
 | Method & path | Body | Purpose |
 |---|---|---|
+| `GET /` | — | Browser UI for testing |
 | `POST /submit` | `{ "text": "...", "creator_id": "..." }` | Classify text → `content_id`, attribution, confidence, label |
 | `GET /log` | — (`?limit=N`) | Recent structured audit-log entries |
 | `GET /content/<id>` | — | Fetch a stored content record |
+| `GET /api` | — | JSON endpoint listing |
 | `GET /health` | — | Liveness probe |
 
 ```bash
