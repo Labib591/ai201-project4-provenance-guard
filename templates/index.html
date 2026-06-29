@@ -89,6 +89,13 @@
   .scale { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); margin-top:2px; }
   .meta { margin-top:20px; font-size:12.5px; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; }
   .meta code { font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .appeal { margin-top:18px; }
+  .link { background:none; border:none; color:var(--unc); font:inherit; font-size:14px;
+    cursor:pointer; padding:0; text-decoration:underline; }
+  .link:hover { color:#7a5200; }
+  .appeal-form { margin-top:12px; }
+  .appeal-done { margin-top:12px; background:var(--unc-bg); border:1px solid var(--unc-line);
+    color:var(--ink); padding:13px 15px; border-radius:10px; font-size:14px; }
   .err { background:var(--ai-bg); border:1px solid var(--ai-line); color:var(--ai);
     padding:14px 16px; border-radius:10px; margin-top:18px; display:none; }
   .spin { display:inline-block; width:15px; height:15px; border:2px solid rgba(255,255,255,.45);
@@ -167,6 +174,16 @@
         &nbsp;·&nbsp; Weights: <span id="m-weights"></span> <span id="m-short"></span></div>
       <div style="margin-top:5px">content_id: <code id="m-id"></code></div>
     </div>
+
+    <div class="appeal" id="appeal">
+      <button class="link" id="appeal-open">Disagree with this result? Appeal it →</button>
+      <div class="appeal-form" id="appeal-form" style="display:none">
+        <label class="fld" for="reason">Why do you believe this verdict is wrong?</label>
+        <textarea id="reason" placeholder="e.g. I wrote this myself from personal experience. I'm a non-native English speaker and my style may read as formal."></textarea>
+        <div class="row"><button class="go" id="appeal-send">Submit appeal</button></div>
+      </div>
+      <div class="appeal-done" id="appeal-done" style="display:none"></div>
+    </div>
   </div>
 
   <footer>Provenance Guard · multi-signal attribution with an appeals path · for demonstration</footer>
@@ -180,6 +197,7 @@ const SAMPLES = {
   edited: "I've been thinking a lot about remote work lately. There are genuine tradeoffs - flexibility and no commute on one side, isolation and blurred work-life boundaries on the other. Studies show productivity varies widely by individual and role type."
 };
 const $ = id => document.getElementById(id);
+let currentId = null;
 
 document.getElementById('samples').addEventListener('click', e => {
   if (!e.target.dataset.k) return;
@@ -258,11 +276,55 @@ function show(d) {
   $('m-short').textContent = d.scoring.short_text ? '· short-text gate active' : '';
   $('m-id').textContent = d.content_id;
 
+  // reset the appeal affordance for this fresh result
+  currentId = d.content_id;
+  $('appeal-open').style.display = 'inline';
+  $('appeal-form').style.display = 'none';
+  $('appeal-done').style.display = 'none';
+  $('reason').value = '';
+
   $('result').style.display = 'block';
   $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+async function submitAppeal() {
+  const reason = $('reason').value.trim();
+  if (!reason) { $('reason').focus(); return; }
+  const btn = $('appeal-send');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Submitting…';
+  try {
+    const res = await fetch('/appeal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content_id: currentId, creator_reasoning: reason })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $('appeal-done').textContent = 'Could not file appeal: ' + (data.error || res.status);
+    } else {
+      $('appeal-done').innerHTML = '✓ ' + data.message +
+        ' Status is now <b>under review</b>.';
+    }
+    $('appeal-form').style.display = 'none';
+    $('appeal-open').style.display = 'none';
+    $('appeal-done').style.display = 'block';
+  } catch (e) {
+    $('appeal-done').textContent = 'Network error: ' + e.message;
+    $('appeal-done').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Submit appeal';
+  }
+}
+
 $('go').addEventListener('click', analyze);
+$('appeal-open').addEventListener('click', () => {
+  $('appeal-open').style.display = 'none';
+  $('appeal-form').style.display = 'block';
+  $('reason').focus();
+});
+$('appeal-send').addEventListener('click', submitAppeal);
 $('text').addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') analyze();
 });

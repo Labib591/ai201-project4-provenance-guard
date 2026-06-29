@@ -4,9 +4,10 @@ A backend service that any creative-sharing platform can plug into to classify
 submitted text as human- or AI-written, score confidence honestly, surface a
 plain-language transparency label, and let creators appeal a verdict.
 
-> **Status: in progress.** Milestones 3-4 complete (submission endpoint, all three
-> detection signals, and the weighted-ensemble confidence scoring, with a SQLite
-> audit log). The full design lives in [planning.md](planning.md). This README is
+> **Status: in progress.** Milestones 3-5 complete (submission endpoint, all three
+> detection signals, weighted-ensemble confidence scoring, transparency labels,
+> appeals workflow, rate limiting, and a structured SQLite audit log — plus a
+> browser UI). The full design lives in [planning.md](planning.md). This README is
 > finalized in Milestone 6.
 
 ## Quick start
@@ -30,6 +31,7 @@ For local testing without a Groq key, set `MOCK_LLM=1` (deterministic stub for S
 |---|---|---|
 | `GET /` | — | Browser UI for testing |
 | `POST /submit` | `{ "text": "...", "creator_id": "..." }` | Classify text → `content_id`, attribution, confidence, label |
+| `POST /appeal` | `{ "content_id": "...", "creator_reasoning": "..." }` | Contest a verdict → status `under_review`, logged with the original decision |
 | `GET /log` | — (`?limit=N`) | Recent structured audit-log entries |
 | `GET /content/<id>` | — | Fetch a stored content record |
 | `GET /api` | — | JSON endpoint listing |

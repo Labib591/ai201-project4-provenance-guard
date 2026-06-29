@@ -148,6 +148,54 @@ def submit():
     })
 
 
+@app.route("/appeal", methods=["POST"])
+@limiter.limit("20 per hour")
+def appeal():
+    data = request.get_json(silent=True) or {}
+    content_id = (data.get("content_id") or "").strip()
+    reasoning = (data.get("creator_reasoning") or "").strip()
+
+    if not content_id:
+        return jsonify({"error": "field 'content_id' is required"}), 400
+    if not reasoning:
+        return jsonify({"error": "field 'creator_reasoning' is required"}), 400
+
+    record = storage.get_content(content_id)
+    if not record:
+        return jsonify({"error": "content_id not found"}), 404
+
+    # Flag the content for human review.
+    storage.update_status(content_id, "under_review")
+
+    # Log the appeal alongside a snapshot of the original decision it contests.
+    timestamp = storage.utcnow()
+    storage.insert_audit({
+        "event_type": "appeal_filed",
+        "content_id": content_id,
+        "creator_id": record["creator_id"],
+        "timestamp": timestamp,
+        "attribution": record["attribution"],
+        "ai_likelihood": record["ai_likelihood"],
+        "confidence": record["confidence"],
+        "llm_score": record["llm_score"],
+        "stylometry_score": record["stylometry_score"],
+        "phrase_score": record["phrase_score"],
+        "status": "under_review",
+        "appeal_reasoning": reasoning,
+        "signals_json": None,
+    })
+
+    return jsonify({
+        "content_id": content_id,
+        "status": "under_review",
+        "message": "Appeal received. This content has been flagged for human review.",
+        "original_decision": {
+            "attribution": record["attribution"],
+            "confidence": record["confidence"],
+        },
+    })
+
+
 @app.route("/log", methods=["GET"])
 def get_log():
     limit = request.args.get("limit", default=20, type=int)
