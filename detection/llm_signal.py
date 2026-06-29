@@ -30,20 +30,26 @@ _SYSTEM_PROMPT = (
     '"reason": "<one concise sentence>"}.'
 )
 
-# Lexical "tells" used only by the MOCK stub (the real signal is the LLM).
+# Cheap cues used ONLY by the MOCK stub so local demos separate AI vs human
+# believably. The real signal is the Groq model — this is not a detector.
 _MOCK_TELLS = [
-    "it's important to note", "furthermore", "in conclusion", "delve",
-    "tapestry", "navigate the complexities", "a testament to", "moreover",
+    "important to note", "furthermore", "moreover", "in conclusion", "in summary",
+    "delve", "tapestry", "navigate the complexit", "a testament to",
+    "paradigm shift", "transformative", "stakeholders", "in today's",
+    "when it comes to", "essential to", "crucial role", "cutting-edge",
+    "ever-evolving",
 ]
+_MOCK_CASUAL = ["honestly", " lol", " idk", " i ", " i'", "?", "...", "kinda", "gonna"]
 
 
 def _mock(text):
-    t = text.lower()
-    hits = sum(t.count(p) for p in _MOCK_TELLS)
-    score = min(0.95, 0.30 + 0.15 * hits)
+    low = text.lower()
+    tells = sum(low.count(p) for p in _MOCK_TELLS)
+    casual = sum(low.count(p) for p in _MOCK_CASUAL)
+    score = 0.30 + 0.13 * tells - 0.05 * casual
     return {
-        "ai_likelihood": round(score, 3),
-        "reason": "MOCK_LLM stub: lexical-tell heuristic (not a real model call).",
+        "ai_likelihood": round(max(0.05, min(0.95, score)), 3),
+        "reason": "MOCK_LLM stub (heuristic, not a real model call).",
     }
 
 

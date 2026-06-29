@@ -21,6 +21,8 @@ from flask_limiter.util import get_remote_address
 import storage
 from detection import scoring
 from detection.llm_signal import llm_signal
+from detection.phrase_signal import phrase_signal
+from detection.stylometry import stylometry_signal
 
 load_dotenv()
 
@@ -77,18 +79,26 @@ def submit():
 
     content_id = str(uuid.uuid4())
 
-    # --- Signal 1: LLM (Groq) ---
+    # --- Detection signals ---
     try:
-        s_llm = llm_signal(text)
+        s_llm = llm_signal(text)          # Signal 1: semantic (Groq)
     except Exception as exc:  # surface signal failure honestly, don't fake a verdict
         return jsonify({"error": "detection signal failed", "detail": str(exc)}), 502
-    llm_score = s_llm["ai_likelihood"]
+    s_sty = stylometry_signal(text)       # Signal 2: structural (pure Python)
+    s_phr = phrase_signal(text)           # Signal 3: lexical (pure Python)
 
-    # --- Milestone 3: provisional scoring on Signal 1 alone (ensemble in M4) ---
-    ai_likelihood = llm_score
-    attribution = scoring.verdict(ai_likelihood)
-    conf = scoring.confidence(ai_likelihood)
-    label = PLACEHOLDER_LABEL
+    # --- Confidence scoring: weighted ensemble vote (planning.md §1-§2) ---
+    word_count = s_sty["metrics"]["word_count"]
+    result = scoring.combine(
+        s_llm["ai_likelihood"], s_sty["ai_likelihood"], s_phr["ai_likelihood"], word_count
+    )
+    ai_likelihood = result["ai_likelihood"]
+    attribution = result["attribution"]
+    conf = result["confidence"]
+    label = PLACEHOLDER_LABEL  # finalized in Milestone 5
+
+    signals = {"llm": s_llm, "stylometry": s_sty, "phrase": s_phr}
+    signals_json = json.dumps({**signals, "scoring": result})
 
     timestamp = storage.utcnow()
     record = {
@@ -98,9 +108,9 @@ def submit():
         "ai_likelihood": ai_likelihood,
         "confidence": conf,
         "attribution": attribution,
-        "llm_score": llm_score,
-        "stylometry_score": None,
-        "phrase_score": None,
+        "llm_score": s_llm["ai_likelihood"],
+        "stylometry_score": s_sty["ai_likelihood"],
+        "phrase_score": s_phr["ai_likelihood"],
         "status": "classified",
         "label": label,
         "created_at": timestamp,
@@ -114,21 +124,22 @@ def submit():
         "attribution": attribution,
         "ai_likelihood": ai_likelihood,
         "confidence": conf,
-        "llm_score": llm_score,
-        "stylometry_score": None,
-        "phrase_score": None,
+        "llm_score": s_llm["ai_likelihood"],
+        "stylometry_score": s_sty["ai_likelihood"],
+        "phrase_score": s_phr["ai_likelihood"],
         "status": "classified",
         "appeal_reasoning": None,
-        "signals_json": json.dumps({"llm": s_llm}),
+        "signals_json": signals_json,
     })
 
     return jsonify({
         "content_id": content_id,
         "creator_id": creator_id,
         "attribution": attribution,
-        "ai_likelihood": round(ai_likelihood, 3),
-        "confidence": round(conf, 3),
-        "signals": {"llm": s_llm},
+        "ai_likelihood": ai_likelihood,
+        "confidence": conf,
+        "signals": signals,
+        "scoring": result,
         "label": label,
         "status": "classified",
     })

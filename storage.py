@@ -9,6 +9,7 @@ in without a migration; columns not yet populated are simply NULL.
 """
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "provenance_guard.db")
@@ -21,7 +22,7 @@ def get_conn():
 
 
 def init_db():
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS content (
@@ -77,12 +78,12 @@ def save_content(record):
     cols = ", ".join(_CONTENT_COLS)
     placeholders = ", ".join("?" for _ in _CONTENT_COLS)
     values = [record.get(c) for c in _CONTENT_COLS]
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         conn.execute(f"INSERT INTO content ({cols}) VALUES ({placeholders})", values)
 
 
 def get_content(content_id):
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         row = conn.execute(
             "SELECT * FROM content WHERE content_id = ?", (content_id,)
         ).fetchone()
@@ -90,7 +91,7 @@ def get_content(content_id):
 
 
 def update_status(content_id, status):
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         cur = conn.execute(
             "UPDATE content SET status = ? WHERE content_id = ?",
             (status, content_id),
@@ -111,12 +112,12 @@ def insert_audit(entry):
     cols = ", ".join(_AUDIT_COLS)
     placeholders = ", ".join("?" for _ in _AUDIT_COLS)
     values = [entry.get(c) for c in _AUDIT_COLS]
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         conn.execute(f"INSERT INTO audit_log ({cols}) VALUES ({placeholders})", values)
 
 
 def recent_audit(limit=20):
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         rows = conn.execute(
             "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()

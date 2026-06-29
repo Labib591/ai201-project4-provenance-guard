@@ -4,9 +4,10 @@ A backend service that any creative-sharing platform can plug into to classify
 submitted text as human- or AI-written, score confidence honestly, surface a
 plain-language transparency label, and let creators appeal a verdict.
 
-> **Status: in progress.** Milestone 3 complete (submission endpoint + Signal 1 +
-> SQLite audit log). The full design lives in [planning.md](planning.md). This
-> README is finalized in Milestone 6.
+> **Status: in progress.** Milestones 3-4 complete (submission endpoint, all three
+> detection signals, and the weighted-ensemble confidence scoring, with a SQLite
+> audit log). The full design lives in [planning.md](planning.md). This README is
+> finalized in Milestone 6.
 
 ## Quick start
 
@@ -38,8 +39,12 @@ curl -s -X POST http://localhost:5000/submit \
 ## Detection signals
 
 1. **LLM classification (Groq `llama-3.3-70b-versatile`)** — semantic *(live)*
-2. **Stylometric heuristics** — structural *(Milestone 4)*
-3. **AI-phrase / cliché detector** — lexical, ensemble stretch *(Milestone 4)*
+2. **Stylometric heuristics** — structural: burstiness, punctuation, TTR *(live)*
+3. **AI-phrase / cliché detector** — lexical, ensemble stretch *(live)*
+
+Combined via a weighted vote (LLM 0.55 / stylometry 0.30 / phrase 0.15) into a
+single `ai_likelihood`, with asymmetric human-protective thresholds and a
+short-text gate. See [planning.md](planning.md) §1-§2.
 
 See [planning.md](planning.md) for the full spec, scoring model, label variants,
 appeals workflow, rate-limit reasoning, and architecture diagram.
